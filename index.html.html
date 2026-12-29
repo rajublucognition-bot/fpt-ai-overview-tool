@@ -1,0 +1,2128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FPT Agentic AI Report Audit & Investigation Tool</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- PDF.js (Client-side PDF text extraction) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <!-- SheetJS (Client-side Excel .xlsx generation) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .bg-navy { background-color: #0f2942; }
+    .bg-spectrum { background-color: #0066b2; }
+    .hover-bg-spectrum:hover { background-color: #005291; }
+    .text-spectrum { color: #0066b2; }
+    .border-spectrum { border-color: #0066b2; }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+    /* Pill toggle styles */
+    .pill-btn {
+      transition: all 0.15s ease;
+    }
+    .pill-btn.active-blue {
+      background-color: #0066b2;
+      color: #ffffff;
+      border-color: #0066b2;
+      box-shadow: 0 1px 2px rgba(0, 102, 178, 0.25);
+    }
+    .pill-btn.active-green {
+      background-color: #15803d;
+      color: #ffffff;
+      border-color: #15803d;
+    }
+    .pill-btn.active-red {
+      background-color: #b91c1c;
+      color: #ffffff;
+      border-color: #b91c1c;
+    }
+    .pill-btn.active-amber {
+      background-color: #d97706;
+      color: #ffffff;
+      border-color: #d97706;
+    }
+    .pill-btn.active-gray {
+      background-color: #475569;
+      color: #ffffff;
+      border-color: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== GLOBAL TOAST NOTIFICATION ==================== -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== GLOBAL CONFIRMATION MODAL ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <h3 id="confirmModalTitle" class="text-lg font-bold text-slate-900 mb-2">Confirm Action</h3>
+      <p id="confirmModalMessage" class="text-sm text-slate-600 mb-6"></p>
+      <div class="flex justify-end gap-3">
+        <button id="confirmCancelBtn" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Cancel</button>
+        <button id="confirmOkBtn" class="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW FULL SUMMARY MODAL (MANAGER) ==================== -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col border border-slate-200">
+      <div class="flex items-center justify-between px-6 py-4 bg-navy text-white rounded-t-xl">
+        <div>
+          <h3 id="detailModalTitle" class="text-lg font-bold">Case Audit Details</h3>
+          <p id="detailModalSubtitle" class="text-xs text-slate-300"></p>
+        </div>
+        <button onclick="closeDetailModal()" class="text-slate-300 hover:text-white text-xl font-bold px-2">&times;</button>
+      </div>
+      <div id="detailModalBody" class="p-6 overflow-y-auto space-y-4 text-sm"></div>
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 rounded-b-xl flex justify-end gap-2">
+        <button onclick="closeDetailModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-200 hover:bg-slate-300 rounded-lg">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CHANGE PASSWORD MODAL (MANAGER) ==================== -->
+  <div id="passwordModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900 mb-4">Change Manager Password</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Current Password</label>
+          <input id="curPwdInput" type="password" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-spectrum" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">New Password (min 6 chars)</label>
+          <input id="newPwdInput" type="password" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-spectrum" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Confirm New Password</label>
+          <input id="confirmPwdInput" type="password" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-spectrum" />
+        </div>
+        <p id="pwdErrorMsg" class="text-xs text-red-600 hidden"></p>
+      </div>
+      <div class="flex justify-end gap-3 mt-6">
+        <button onclick="closePasswordModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Cancel</button>
+        <button onclick="saveNewManagerPassword()" class="px-4 py-2 text-sm font-medium text-white bg-spectrum hover-bg-spectrum rounded-lg">Update Password</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 1. LOGIN SCREEN ==================== -->
+  <section id="loginView" class="flex-1 flex flex-col items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+      <!-- Brand Header -->
+      <div class="bg-navy text-white px-6 py-6 text-center">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-spectrum text-white font-bold text-xl mb-3 shadow-md">
+          FPT
+        </div>
+        <h1 class="text-xl font-bold tracking-tight">Agentic AI Report Audit Tool</h1>
+        <p class="text-xs text-slate-300 mt-1">Fraud Protection Team &bull; Spectrum Order Verification</p>
+      </div>
+
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50">
+        <button id="tabEmpBtn" onclick="switchLoginTab('employee')" class="py-3 text-sm font-semibold text-spectrum border-b-2 border-spectrum bg-white">
+          Employee Login
+        </button>
+        <button id="tabMgrBtn" onclick="switchLoginTab('manager')" class="py-3 text-sm font-semibold text-slate-500 hover:text-slate-700 border-b-2 border-transparent">
+          Manager Login
+        </button>
+      </div>
+
+      <!-- Employee Login Form -->
+      <form id="empLoginForm" onsubmit="handleEmployeeLogin(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Employee PID</label>
+          <input id="empPidInput" type="text" required placeholder="e.g., P2325685"
+                 oninput="this.value = this.value.toUpperCase().trim()"
+                 class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-spectrum" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Employee Full Name</label>
+          <input id="empNameInput" type="text" required placeholder="e.g., Raju Gupta"
+                 class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-spectrum" />
+        </div>
+        <button type="submit" class="w-full py-2.5 px-4 bg-spectrum hover-bg-spectrum text-white font-semibold rounded-lg text-sm shadow-sm transition">
+          Sign In as Investigator
+        </button>
+      </form>
+
+      <!-- Manager Login Form -->
+      <form id="mgrLoginForm" onsubmit="handleManagerLogin(event)" class="p-6 space-y-4 hidden">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Manager Name</label>
+          <input id="mgrNameInput" type="text" required placeholder="Rakhi Singh" value="Rakhi Singh"
+                 class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-spectrum" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Manager Password</label>
+          <input id="mgrPwdInput" type="password" required placeholder="Enter password"
+                 class="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-spectrum" />
+          <p class="text-[11px] text-slate-500 mt-1.5">First-time default password: <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-700">Manager@123</code> (changeable inside dashboard)</p>
+        </div>
+        <p id="mgrLoginError" class="text-xs text-red-600 hidden"></p>
+        <button type="submit" class="w-full py-2.5 px-4 bg-navy hover:bg-slate-800 text-white font-semibold rounded-lg text-sm shadow-sm transition">
+          Sign In as Manager
+        </button>
+      </form>
+
+      <!-- Security Notice -->
+      <div class="px-6 py-3 bg-emerald-50 border-t border-emerald-100 flex items-center justify-center gap-2 text-xs text-emerald-800 font-medium">
+        <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <span>100% Client-Side Processing &mdash; Zero PII leaves this browser</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. EMPLOYEE INVESTIGATION WORKSPACE ==================== -->
+  <section id="employeeView" class="hidden flex-1 flex flex-col">
+    <!-- Top Bar -->
+    <header class="bg-navy text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-spectrum flex items-center justify-center font-bold text-sm">FPT</div>
+          <div>
+            <h1 class="text-sm sm:text-base font-bold leading-tight">FPT Agentic AI Report Audit &amp; Investigation Tool</h1>
+            <div class="flex items-center gap-2 text-xs text-slate-300">
+              <span>Investigator: <strong id="hdrEmpName" class="text-white"></strong> (<span id="hdrEmpPid" class="font-mono text-sky-300"></span>)</span>
+              <span class="hidden md:inline">&bull;</span>
+              <span class="hidden md:inline text-emerald-300 font-medium">100% Client-Side Processing &mdash; Zero PII leaves this browser</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center bg-slate-800/80 border border-slate-600 rounded-lg px-2.5 py-1">
+            <label for="orderNumberInput" class="text-xs text-slate-300 mr-2 font-medium">Order / Ticket #:</label>
+            <input id="orderNumberInput" type="text" placeholder="e.g. 12386578830582"
+                   class="bg-transparent text-white text-xs font-mono w-36 focus:outline-none placeholder-slate-400" />
+          </div>
+          <button onclick="loadSampleReport()" class="px-3 py-1.5 text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg transition">
+            Load Sample AI Report
+          </button>
+          <button onclick="clearCurrentCase()" class="px-3 py-1.5 text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition">
+            Clear / New Case
+          </button>
+          <button onclick="logout()" class="px-3 py-1.5 text-xs font-semibold bg-red-600/90 hover:bg-red-600 text-white rounded-lg transition">
+            Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Two-Column Workspace -->
+    <main class="max-w-[1600px] w-full mx-auto px-4 py-5 flex-1 space-y-6">
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+        <!-- ========== LEFT COLUMN: AGENTIC AI FRAUD REPORT (PDF) ========== -->
+        <div class="xl:col-span-5 space-y-4">
+          <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-4 py-3 bg-slate-800 text-white flex items-center justify-between">
+              <h2 class="text-sm font-bold flex items-center gap-2">
+                <span>1. Agentic AI Fraud Report (PDF)</span>
+              </h2>
+              <span id="pdfStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-200">No PDF Loaded</span>
+            </div>
+
+            <div class="p-4 space-y-4">
+              <!-- Drag & Drop Zone -->
+              <div id="pdfDropZone" onclick="document.getElementById('pdfFileInput').click()"
+                   class="border-2 border-dashed border-slate-300 hover:border-spectrum bg-slate-50 hover:bg-blue-50/40 rounded-xl p-5 text-center cursor-pointer transition">
+                <input id="pdfFileInput" type="file" accept=".pdf,application/pdf" class="hidden" onchange="handlePdfFileSelect(event)" />
+                <svg class="w-8 h-8 text-spectrum mx-auto mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+                <p class="text-sm font-semibold text-slate-700">Drop <span class="font-mono text-spectrum">FraudReport_*.pdf</span> here or click to browse</p>
+                <p class="text-xs text-slate-500 mt-1">Parsed 100% locally in your browser via PDF.js</p>
+              </div>
+
+              <!-- Collapsible Quick Paste Fallback -->
+              <div class="border border-slate-200 rounded-lg overflow-hidden">
+                <button type="button" onclick="togglePasteFallback()" class="w-full px-3 py-2 bg-slate-50 hover:bg-slate-100 text-left text-xs font-semibold text-slate-700 flex items-center justify-between">
+                  <span>Or Paste PDF Text (Fallback if PDF.js is blocked)</span>
+                  <span id="pasteChevron">&#9662;</span>
+                </button>
+                <div id="pasteFallbackBox" class="hidden p-3 bg-white border-t border-slate-200 space-y-2">
+                  <textarea id="rawPdfTextInput" rows="5" placeholder="Open PDF in Edge/Chrome, press Ctrl+A, Ctrl+C, and paste here..."
+                            class="w-full p-2.5 text-xs border border-slate-300 rounded-lg font-mono focus:outline-none focus:border-spectrum"></textarea>
+                  <button type="button" onclick="parsePastedText()" class="px-3 py-1.5 bg-spectrum hover-bg-spectrum text-white text-xs font-semibold rounded-lg">
+                    Parse Pasted Text
+                  </button>
+                </div>
+              </div>
+
+              <!-- Extracted AI Report Preview Card (Editable) -->
+              <div class="space-y-3 pt-2 border-t border-slate-200">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Extracted AI Report Fields (Editable)</h3>
+                  <span class="text-[11px] text-slate-400">Verify parsed values</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Report Date</label>
+                    <input id="aiReportDate" type="text" placeholder="YYYY-MM-DD" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Core Connect Date</label>
+                    <input id="aiConnectDate" type="text" placeholder="e.g., February 2, 2026" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                  </div>
+                  <div class="col-span-2">
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Customer Name (AOS / LN)</label>
+                    <input id="aiCustomerName" type="text" placeholder="Customer Name" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                  </div>
+                  <div class="col-span-2">
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Address (AOS vs LN)</label>
+                    <input id="aiAddress" type="text" placeholder="Service / Billing Address" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                  </div>
+                </div>
+
+                <!-- Account Flags Grid -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500">Tenured Acct</label>
+                    <select id="aiTenuredFlag" class="w-full mt-0.5 px-1.5 py-1 text-xs border border-slate-300 rounded bg-white">
+                      <option value="Unknown">Unknown</option>
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500">Acct Lock</label>
+                    <select id="aiAccountLock" class="w-full mt-0.5 px-1.5 py-1 text-xs border border-slate-300 rounded bg-white">
+                      <option value="Unknown">Unknown</option>
+                      <option value="No">No</option>
+                      <option value="Yes">Yes</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500">Prev Fraud</label>
+                    <select id="aiPrevFraud" class="w-full mt-0.5 px-1.5 py-1 text-xs border border-slate-300 rounded bg-white">
+                      <option value="Unknown">Unknown</option>
+                      <option value="No">No</option>
+                      <option value="Yes">Yes</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500">ID Uploaded</label>
+                    <select id="aiIdUploaded" class="w-full mt-0.5 px-1.5 py-1 text-xs border border-slate-300 rounded bg-white">
+                      <option value="Unknown">Unknown</option>
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Order Value, Channel, Data Crawler, Recommendation -->
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">AI Order Value</label>
+                    <select id="aiOrderValue" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                      <option value="Unknown">Unknown</option>
+                      <option value="High">High (&gt; $499.99)</option>
+                      <option value="Low">Low (&le; $499.99)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">AI Sales Channel</label>
+                    <select id="aiSalesChannel" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                      <option value="Unknown">Unknown</option>
+                      <option value="Retail">Retail</option>
+                      <option value="Online">Web / Online</option>
+                      <option value="Telesales">Telesales</option>
+                      <option value="Direct Sales">Direct Sales</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">AI Data Crawler</label>
+                    <select id="aiDataCrawler" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                      <option value="No Records">No Records / Clean</option>
+                      <option value="Linkages Found">Linkages Found</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">AI Recommendation</label>
+                    <input id="aiRecommendation" type="text" placeholder="e.g., NA / Release / Review" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                  </div>
+                </div>
+
+                <!-- AI Fraud Codes + Live SOP Validator -->
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">AI-Generated Fraud Codes (comma-separated)</label>
+                  <input id="aiFraudCodesInput" type="text" oninput="renderAiCodeValidation()" placeholder="e.g., AC1, AC4, AD1, FR2, OR1"
+                         class="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg" />
+                  <div id="aiCodeValidatorBox" class="mt-2 flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <!-- AI Indicators & Overall Summary -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-emerald-700 mb-0.5">AI Non-Fraud Indicators</label>
+                    <textarea id="aiNonFraudIndicators" rows="3" class="w-full p-2 text-xs border border-slate-300 rounded-lg"></textarea>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-red-700 mb-0.5">AI Fraud Indicators</label>
+                    <textarea id="aiFraudIndicators" rows="3" class="w-full p-2 text-xs border border-slate-300 rounded-lg"></textarea>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">AI Overall Investigation Summary</label>
+                  <textarea id="aiOverallSummary" rows="3" class="w-full p-2 text-xs border border-slate-300 rounded-lg"></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== RIGHT COLUMN: INVESTIGATOR VERIFICATION ========== -->
+        <div class="xl:col-span-7 space-y-4">
+          <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-4 py-3 bg-spectrum text-white flex items-center justify-between">
+              <h2 class="text-sm font-bold">2. Investigator Verification (TMS, AgentOS, LexisNexis, Catfish, Data Crawler)</h2>
+              <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded-full">SOP Rev. 11/17/2026</span>
+            </div>
+
+            <div class="p-4 space-y-5">
+
+              <!-- SECTION A: LEXISNEXIS (LN) VERIFICATION -->
+              <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/60">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-navy">A. LexisNexis (LN) Verification</h3>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="applyLnShortcut('L10')" class="px-2.5 py-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs">
+                      Full Match (L10)
+                    </button>
+                    <button type="button" onclick="applyLnShortcut('L9')" class="px-2.5 py-1 text-xs font-semibold bg-red-600 hover:bg-red-700 text-white rounded-lg shadow-xs">
+                      No Profile Found (L9)
+                    </button>
+                    <button type="button" onclick="toggleLnCommentBox(true)" class="px-2.5 py-1 text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white rounded-lg shadow-xs">
+                      + Acquaintance / LN Comment
+                    </button>
+                  </div>
+                </div>
+
+                <div id="lnRowsContainer" class="space-y-2"></div>
+
+                <!-- Acquaintance / LN Comment Box -->
+                <div id="lnCommentWrapper" class="hidden mt-3 p-3 bg-amber-50 border border-amber-300 rounded-lg">
+                  <label class="block text-xs font-bold text-amber-900 mb-1">
+                    Acquaintance / Relative / LN Mismatch Comment
+                  </label>
+                  <textarea id="lnCommentInput" rows="2"
+                            placeholder="Document if phone, email, address, or other credential ties to a spouse, relative, or acquaintance..."
+                            class="w-full p-2 text-xs border border-amber-300 rounded-lg bg-white focus:outline-none focus:border-amber-500"></textarea>
+                </div>
+              </div>
+
+              <!-- SECTION B: AGENTOS (ACCOUNT TENURE & STATUS) -->
+              <div class="border border-slate-200 rounded-xl p-3.5">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-navy mb-2.5">B. AgentOS (Account Tenure &amp; Status)</h3>
+                <div id="agentOsContainer" class="flex flex-wrap gap-2"></div>
+              </div>
+
+              <!-- SECTION C: TMS ORDER PARAMETERS -->
+              <div class="border border-slate-200 rounded-xl p-3.5 space-y-3">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-navy">C. TMS Order Parameters</h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Order Value</label>
+                    <div id="tmsValueContainer" class="flex flex-wrap gap-1.5"></div>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Payment Method</label>
+                    <div id="tmsPaymentContainer" class="flex flex-wrap gap-1.5"></div>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sales Channel</label>
+                    <div id="tmsChannelContainer" class="flex flex-wrap gap-1.5"></div>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Order Decisioning</label>
+                    <div id="tmsDecisionContainer" class="flex flex-wrap gap-1.5"></div>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Optional Fraud Indicators</label>
+                  <div id="tmsIndicatorsContainer" class="flex flex-wrap gap-1.5"></div>
+                </div>
+              </div>
+
+              <!-- SECTION D & E: CATFISH & DATA CRAWLER -->
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Section D: Catfish -->
+                <div class="border border-slate-200 rounded-xl p-3.5">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-navy mb-2.5">D. Catfish (Authentic ID)</h3>
+                  <div id="catfishContainer" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <!-- Section E: Data Crawler -->
+                <div class="border border-slate-200 rounded-xl p-3.5">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-navy mb-2.5">E. Data Crawler (Linkage Check)</h3>
+                  <div class="flex gap-2 mb-2.5">
+                    <button type="button" id="dcCleanBtn" onclick="setDataCrawlerStatus('clean')"
+                            class="pill-btn active-green flex-1 py-1.5 px-2 text-xs font-semibold rounded-lg border border-slate-300">
+                      No Linkage Found
+                    </button>
+                    <button type="button" id="dcLinkedBtn" onclick="setDataCrawlerStatus('linked')"
+                            class="pill-btn flex-1 py-1.5 px-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700">
+                      Linked to Fraud / Unrelated Acct(s)
+                    </button>
+                  </div>
+                  <div id="dcDetailsBox" class="hidden space-y-2 pt-2 border-t border-slate-200">
+                    <div id="dcCodesContainer" class="flex flex-wrap gap-1.5"></div>
+                    <textarea id="dcCommentInput" rows="2" placeholder="Enter linked/unreleased fraud account numbers or linkage details..."
+                              class="w-full p-2 text-xs border border-red-300 rounded-lg bg-red-50/40 focus:outline-none focus:border-red-500"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SECTION F: FINAL VERDICT & ADDITIONAL NOTES -->
+              <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/60 space-y-3">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-navy">F. Final Investigator Verdict &amp; Memo Template</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Select Verdict &amp; Standardized Memo</label>
+                    <select id="verdictSelect" class="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-spectrum">
+                      <option value="NFS_NO_DOCS">NFS - Release Without Documents</option>
+                      <option value="NFS_WITH_DOCS">NFS - Release With Documents Validated</option>
+                      <option value="MANUAL_RED">Manual Red - Insufficient Info / Docs Requested</option>
+                      <option value="S19">S19 - Suspected Subscription Fraud</option>
+                      <option value="S18">S18 - Confirmed Subscription Fraud</option>
+                      <option value="S02">S02 - Suspected ATO Fraud</option>
+                      <option value="S01">S01 - Confirmed ATO Fraud</option>
+                      <option value="S54">S54 - Synthetic Fraud</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Investigator Additional Notes (Optional)</label>
+                    <input id="invNotesInput" type="text" placeholder="Any extra context for comparison summary..."
+                           class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-spectrum" />
+                  </div>
+                </div>
+
+                <!-- PRIMARY CTA -->
+                <div class="pt-2">
+                  <button type="button" onclick="runComparisonAndSave()"
+                          class="w-full py-3 px-6 bg-navy hover:bg-slate-800 text-white font-bold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>Compare &amp; Generate Summary (Save Case)</span>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 3. AUTOMATED COMPARISON & OUTPUT SECTION ==================== -->
+      <div id="comparisonOutputSection" class="hidden bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3.5 bg-navy text-white flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <h2 class="text-sm font-bold">3. Automated AI vs. Investigator Comparison &amp; Outputs</h2>
+            <span id="accuracyBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500 text-white"></span>
+          </div>
+          <span class="text-xs text-slate-300">Case automatically saved to your local shift log</span>
+        </div>
+
+        <div class="p-5 space-y-5">
+          <!-- Side-by-Side Comparison Table -->
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 uppercase tracking-wider text-[11px]">
+                  <th class="py-2.5 px-3 font-bold border-b border-slate-200 w-40">Parameter</th>
+                  <th class="py-2.5 px-3 font-bold border-b border-slate-200">Agentic AI PDF Report</th>
+                  <th class="py-2.5 px-3 font-bold border-b border-slate-200">Investigator Verified</th>
+                  <th class="py-2.5 px-3 font-bold border-b border-slate-200 w-32 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody id="comparisonTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+
+          <!-- Two Copy-Ready Output Boxes -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="border border-slate-200 rounded-xl p-4 bg-slate-50">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-navy">Combined Investigation &amp; AI Comparison Summary</h3>
+                <button type="button" onclick="copyTextFromId('combinedSummaryOutput', 'Comparison Summary')"
+                        class="px-3 py-1 bg-spectrum hover-bg-spectrum text-white text-xs font-semibold rounded-lg">
+                  Copy Summary
+                </button>
+              </div>
+              <textarea id="combinedSummaryOutput" rows="9" readonly
+                        class="w-full p-3 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none"></textarea>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl p-4 bg-slate-50">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-navy">TMS Standardized Memo &amp; Fraud Codes</h3>
+                <button type="button" onclick="copyTextFromId('tmsMemoOutput', 'TMS Memo')"
+                        class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg">
+                  Copy TMS Memo
+                </button>
+              </div>
+              <textarea id="tmsMemoOutput" rows="9" readonly
+                        class="w-full p-3 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Employee Shift Log Footer Bar -->
+    <footer class="bg-white border-t border-slate-200 sticky bottom-0 z-20 shadow-inner">
+      <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs text-slate-700">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <span>Shift Log: <strong id="empShiftCount" class="text-navy">0</strong> cases saved locally in this browser</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportEmployeeExcel()"
+                  class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition">
+            Download My Excel (.xlsx)
+          </button>
+          <button type="button" onclick="exportEmployeeJson()"
+                  class="px-3.5 py-1.5 bg-spectrum hover-bg-spectrum text-white text-xs font-semibold rounded-lg transition">
+            Export Shift Log (.json) for Manager
+          </button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ==================== 4. MANAGER DASHBOARD ==================== -->
+  <section id="managerView" class="hidden flex-1 flex flex-col">
+    <header class="bg-navy text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-amber-500 flex items-center justify-center font-bold text-sm text-navy">MGR</div>
+          <div>
+            <h1 class="text-base font-bold leading-tight">FPT Manager Audit Dashboard</h1>
+            <div class="flex items-center gap-2 text-xs text-slate-300">
+              <span>Signed in as: <strong id="hdrMgrName" class="text-white"></strong></span>
+              <span class="hidden md:inline">&bull;</span>
+              <span class="hidden md:inline text-emerald-300 font-medium">100% Client-Side Processing &mdash; Zero PII leaves this browser</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openPasswordModal()" class="px-3 py-1.5 text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-white rounded-lg">
+            Change Manager Password
+          </button>
+          <button onclick="logout()" class="px-3 py-1.5 text-xs font-semibold bg-red-600/90 hover:bg-red-600 text-white rounded-lg">
+            Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-[1600px] w-full mx-auto px-4 py-5 flex-1 space-y-5">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Total Cases Audited</p>
+          <p id="kpiTotalCases" class="text-2xl font-bold text-navy mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Average AI Accuracy</p>
+          <p id="kpiAvgAccuracy" class="text-2xl font-bold text-spectrum mt-1">0%</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Total Discrepancies Flagged</p>
+          <p id="kpiTotalDiscrepancies" class="text-2xl font-bold text-red-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs">
+          <p class="text-xs font-semibold text-slate-500 uppercase">Unique Investigators</p>
+          <p id="kpiUniqueAgents" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Action Toolbar -->
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+          <input id="mgrSearchInput" type="text" oninput="renderManagerTable()"
+                 placeholder="Search by PID, Name, or Order #..."
+                 class="px-3 py-2 text-xs border border-slate-300 rounded-lg w-60 focus:outline-none focus:border-spectrum" />
+          <select id="mgrVerdictFilter" onchange="renderManagerTable()"
+                  class="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-spectrum">
+            <option value="ALL">All Verdicts</option>
+            <option value="NFS">NFS (No Fraud)</option>
+            <option value="MANUAL_RED">Manual Red</option>
+            <option value="S19">S19 (Suspected Sub)</option>
+            <option value="S18">S18 (Confirmed Sub)</option>
+            <option value="S02">S02 (Suspected ATO)</option>
+            <option value="S01">S01 (Confirmed ATO)</option>
+            <option value="S54">S54 (Synthetic)</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="jsonImportInput" type="file" accept=".json,application/json" multiple class="hidden" onchange="handleTeamJsonImport(event)" />
+          <button onclick="document.getElementById('jsonImportInput').click()"
+                  class="px-3.5 py-2 text-xs font-semibold bg-spectrum hover-bg-spectrum text-white rounded-lg">
+            Import / Merge Team Logs (.json)
+          </button>
+          <button onclick="exportMasterExcel()"
+                  class="px-3.5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg">
+            Download Master Excel Report (.xlsx)
+          </button>
+          <button onclick="confirmClearAllLogs()"
+                  class="px-3.5 py-2 text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg">
+            Clear All Logs
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 uppercase tracking-wider text-[11px]">
+                <th class="py-3 px-3 font-bold border-b border-slate-200">Date / Time</th>
+                <th class="py-3 px-3 font-bold border-b border-slate-200">Investigator</th>
+                <th class="py-3 px-3 font-bold border-b border-slate-200">Order / Ticket #</th>
+                <th class="py-3 px-3 font-bold border-b border-slate-200 text-center">AI Accuracy</th>
+                <th class="py-3 px-3 font-bold border-b border-slate-200 text-center">Discrepancies</th>
+                <th class="py-3 px-3 font-bold border-b border-slate-200">Investigator Verdict</th>
+                <th class="py-3 px-3 font-bold border-b border-slate-200">AI Codes vs. Verified</th>
+                <th class="py-3 px-3 font-bold border-b border-slate-200 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="mgrTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, SOP DICTIONARY & STATE
+    // =========================================================================
+    const STORAGE_KEYS = {
+      LOGS: 'fpt_ai_audit_logs_v1',
+      MGR_PWD: 'fpt_ai_mgr_pwd_v1',
+      SESSION: 'fpt_ai_session_v1'
+    };
+
+    // Valid SOP Fraud Codes (Rev 11/17/2026)
+    const VALID_SOP_CODES = new Set([
+      'AC1','AC2','AC3','AC4','AC5','AC6','AC7','AC8','AC9','AC10',
+      'AD1','AD2','AD3','AD4','AD5','ATV1','ATV2',
+      'B1','B2','B3','B4','B5','B6',
+      'DC1','DC2','DC3','DC4','DC5','DC6',
+      'D1','D2','D3','FBL1',
+      'F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12',
+      'H4S','H4R','IC1','IC2','K01','K02','K03',
+      'L1','L2','L3','L4','L5','L6','L7','L8','L9','L10','L11','L12','L13','L14','L15','L999',
+      'NFS','NF1','NF2','NF3','NF4',
+      'OR1','OR2','OR3','OR4','OR5','OR6','OR7','OR8','OR9','OR10','OR11','OR12','OR13','OR14','OR15','OR16','OR17','OR18','OR19','OR20',
+      'OC1','OC2','OC3','OC4','OC5',
+      'PDNA','PDAD','PDAO','PDCL','PDNC','PDDR','PDIDT','PDSMB','PDDV','PDLL','PDPB','PDPP','PDRE',
+      'RD1','RD2','RD3','RD4','RD5','RF01','RF02',
+      'S01','S02','S18','S19','S54',
+      'U01','U02','U03','U04','U05'
+    ]);
+
+    const LN_FIELDS = [
+      { id: 'serviceAddr', label: 'Service Address', matchCode: 'L2', mismatchCode: 'L1' },
+      { id: 'billingAddr', label: 'Billing Address', matchCode: 'L13', mismatchCode: 'L14' },
+      { id: 'dob', label: 'Date of Birth', matchCode: 'L4', mismatchCode: 'L3' },
+      { id: 'phone', label: 'Phone Number', matchCode: 'L5', mismatchCode: 'L6' },
+      { id: 'ssn', label: 'SSN', matchCode: 'L7', mismatchCode: 'L8' },
+      { id: 'email', label: 'Email Address', matchCode: 'L11', mismatchCode: 'L12' }
+    ];
+
+    const AGENT_OS_OPTIONS = [
+      { code: 'AC1', label: 'AC1 (<6m Self-Install)' },
+      { code: 'AC2', label: 'AC2 (<6m Tech-Install)' },
+      { code: 'AC3', label: 'AC3 (Pending Connection)' },
+      { code: 'AC4', label: 'AC4 (Est. >=6m w/ Valid Pmts)' },
+      { code: 'AC5', label: 'AC5 (No Core Usage)' },
+      { code: 'AC6', label: 'AC6 (No Mobile Usage)' },
+      { code: 'AC7', label: 'AC7 (Recent Transfer)' },
+      { code: 'AC9', label: 'AC9 (Disconnected)' },
+      { code: 'AC10', label: 'AC10 (Standalone Mobile)' }
+    ];
+
+    const TMS_VALUE_OPTIONS = [
+      { code: 'OR1', label: 'OR1 (High > $499.99)' },
+      { code: 'OR2', label: 'OR2 (Low <= $499.99)' }
+    ];
+
+    const TMS_PAYMENT_OPTIONS = [
+      { code: 'OR6', label: 'OR6 (Payment Match)' },
+      { code: 'OR5', label: 'OR5 (Payment Mismatch)' },
+      { code: 'OR7', label: 'OR7 (Bill/Name Mismatch)' }
+    ];
+
+    const TMS_CHANNEL_OPTIONS = [
+      { code: 'OR13', label: 'OR13 (Direct Sales)' },
+      { code: 'OR14', label: 'OR14 (Retail)' },
+      { code: 'OR15', label: 'OR15 (Telesales)' },
+      { code: 'OR16', label: 'OR16 (Web/Online)' }
+    ];
+
+    const TMS_DECISION_OPTIONS = [
+      { code: 'OR17', label: 'OR17 (TMS Decisioned)' },
+      { code: 'OR18', label: 'OR18 (Released in UCM)' },
+      { code: 'OR20', label: 'OR20 (Auto-Decisioned)' }
+    ];
+
+    const TMS_INDICATOR_OPTIONS = [
+      { code: 'F2', label: 'F2 (Bill-to-Ship Mismatch)' },
+      { code: 'F4', label: 'F4 (VOIP Phone)' },
+      { code: 'F5', label: 'F5 (IP Mismatch)' },
+      { code: 'F6', label: 'F6 (Recent Password Change)' }
+    ];
+
+    const CATFISH_OPTIONS = [
+      { code: 'AD1', label: 'AD1 (Valid ID)' },
+      { code: 'AD2', label: 'AD2 (Scan Failed)' },
+      { code: 'AD3', label: 'AD3 (Expired ID)' },
+      { code: 'AD4', label: 'AD4 (Fraudulent ID)' },
+      { code: 'AD5', label: 'AD5 (Invalid ID)' },
+      { code: 'NONE', label: 'Not Uploaded' }
+    ];
+
+    const DC_OPTIONS = [
+      { code: 'DC1', label: 'DC1 (CC Token)' },
+      { code: 'DC2', label: 'DC2 (Hashed SSN)' },
+      { code: 'DC3', label: 'DC3 (Phone)' },
+      { code: 'DC4', label: 'DC4 (Email)' },
+      { code: 'DC5', label: 'DC5 (IP Addr)' },
+      { code: 'DC6', label: 'DC6 (IMEI)' }
+    ];
+
+    // Application runtime state
+    let currentUser = null; // { role: 'employee'|'manager', name: string, pid?: string }
+    let invState = createInitialInvState();
+
+    function createInitialInvState() {
+      return {
+        ln: {
+          serviceAddr: 'NA',
+          billingAddr: 'NA',
+          dob: 'NA',
+          phone: 'NA',
+          ssn: 'NA',
+          email: 'NA'
+        },
+        lnNoProfile: false,
+        agentOs: new Set(),
+        orderValue: '',
+        payment: '',
+        channel: '',
+        decision: 'OR17',
+        indicators: new Set(),
+        catfish: 'NONE',
+        dcStatus: 'clean', // 'clean' | 'linked'
+        dcCodes: new Set()
+      };
+    }
+
+    // =========================================================================
+    // 2. INITIALIZATION & UI BUILDERS
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!localStorage.getItem(STORAGE_KEYS.MGR_PWD)) {
+        localStorage.setItem(STORAGE_KEYS.MGR_PWD, 'Manager@123');
+      }
+
+      // Configure PDF.js worker if available
+      if (window.pdfjsLib) {
+        try {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        } catch (e) {
+          console.warn('PDF.js worker config fallback active:', e);
+        }
+      }
+
+      buildInvestigatorControls();
+      setupDragAndDrop();
+
+      // Restore session if present
+      const savedSession = sessionStorage.getItem(STORAGE_KEYS.SESSION);
+      if (savedSession) {
+        try {
+          currentUser = JSON.parse(savedSession);
+          routeBySession();
+        } catch (e) {
+          sessionStorage.removeItem(STORAGE_KEYS.SESSION);
+        }
+      }
+    });
+
+    function buildInvestigatorControls() {
+      // A. LexisNexis Rows
+      const lnContainer = document.getElementById('lnRowsContainer');
+      lnContainer.innerHTML = LN_FIELDS.map(f => `
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-slate-200">
+          <div class="text-xs font-semibold text-slate-700">
+            ${f.label} <span class="text-[10px] font-mono text-slate-400">(${f.matchCode}/${f.mismatchCode})</span>
+          </div>
+          <div class="flex gap-1">
+            ${['MATCH', 'MISMATCH', 'ACQUAINTANCE', 'NA'].map(status => {
+              const labelMap = { MATCH: 'Match', MISMATCH: 'Mismatch', ACQUAINTANCE: 'Acquaintance', NA: 'N/A' };
+              return `<button type="button" data-ln-field="${f.id}" data-ln-val="${status}"
+                        onclick="setLnField('${f.id}', '${status}')"
+                        class="pill-btn px-2 py-1 text-[11px] font-semibold rounded border border-slate-300 bg-white text-slate-600">
+                        ${labelMap[status]}
+                      </button>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      // B. AgentOS Multi-select pills
+      renderMultiPills('agentOsContainer', AGENT_OS_OPTIONS, 'agentOs');
+
+      // C. TMS Single & Multi pills
+      renderSinglePills('tmsValueContainer', TMS_VALUE_OPTIONS, 'orderValue');
+      renderSinglePills('tmsPaymentContainer', TMS_PAYMENT_OPTIONS, 'payment');
+      renderSinglePills('tmsChannelContainer', TMS_CHANNEL_OPTIONS, 'channel');
+      renderSinglePills('tmsDecisionContainer', TMS_DECISION_OPTIONS, 'decision');
+      renderMultiPills('tmsIndicatorsContainer', TMS_INDICATOR_OPTIONS, 'indicators');
+
+      // D. Catfish Single pills
+      renderSinglePills('catfishContainer', CATFISH_OPTIONS, 'catfish');
+
+      // E. Data Crawler Multi pills
+      renderMultiPills('dcCodesContainer', DC_OPTIONS, 'dcCodes');
+
+      refreshAllControlStyles();
+    }
+
+    function renderSinglePills(containerId, options, stateKey) {
+      document.getElementById(containerId).innerHTML = options.map(opt => `
+        <button type="button" data-single-key="${stateKey}" data-code="${opt.code}"
+                onclick="toggleSingle('${stateKey}', '${opt.code}')"
+                class="pill-btn px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
+          ${opt.label}
+        </button>
+      `).join('');
+    }
+
+    function renderMultiPills(containerId, options, stateKey) {
+      document.getElementById(containerId).innerHTML = options.map(opt => `
+        <button type="button" data-multi-key="${stateKey}" data-code="${opt.code}"
+                onclick="toggleMulti('${stateKey}', '${opt.code}')"
+                class="pill-btn px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
+          ${opt.label}
+        </button>
+      `).join('');
+    }
+
+    function setLnField(fieldId, status) {
+      invState.lnNoProfile = false;
+      invState.ln[fieldId] = status;
+      if (status === 'ACQUAINTANCE' || status === 'MISMATCH') {
+        toggleLnCommentBox(true);
+      }
+      refreshAllControlStyles();
+    }
+
+    function applyLnShortcut(type) {
+      if (type === 'L10') {
+        invState.lnNoProfile = false;
+        invState.ln.serviceAddr = 'MATCH';
+        invState.ln.dob = 'MATCH';
+        invState.ln.phone = 'MATCH';
+        invState.ln.ssn = 'MATCH';
+        showToast('Applied LexisNexis Full Match (L10)', 'success');
+      } else if (type === 'L9') {
+        invState.lnNoProfile = true;
+        LN_FIELDS.forEach(f => invState.ln[f.id] = 'NA');
+        toggleLnCommentBox(true);
+        showToast('Marked as No LexisNexis Profile Found (L9)', 'info');
+      }
+      refreshAllControlStyles();
+    }
+
+    function toggleLnCommentBox(forceOpen = false) {
+      const box = document.getElementById('lnCommentWrapper');
+      if (forceOpen) {
+        box.classList.remove('hidden');
+      } else {
+        box.classList.toggle('hidden');
+      }
+    }
+
+    function toggleSingle(key, code) {
+      invState[key] = (invState[key] === code) ? '' : code;
+      refreshAllControlStyles();
+    }
+
+    function toggleMulti(key, code) {
+      if (invState[key].has(code)) {
+        invState[key].delete(code);
+      } else {
+        invState[key].add(code);
+      }
+      refreshAllControlStyles();
+    }
+
+    function setDataCrawlerStatus(status) {
+      invState.dcStatus = status;
+      const cleanBtn = document.getElementById('dcCleanBtn');
+      const linkedBtn = document.getElementById('dcLinkedBtn');
+      const detailsBox = document.getElementById('dcDetailsBox');
+
+      if (status === 'clean') {
+        cleanBtn.className = 'pill-btn active-green flex-1 py-1.5 px-2 text-xs font-semibold rounded-lg border';
+        linkedBtn.className = 'pill-btn flex-1 py-1.5 px-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700';
+        detailsBox.classList.add('hidden');
+        invState.dcCodes.clear();
+      } else {
+        cleanBtn.className = 'pill-btn flex-1 py-1.5 px-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700';
+        linkedBtn.className = 'pill-btn active-red flex-1 py-1.5 px-2 text-xs font-semibold rounded-lg border';
+        detailsBox.classList.remove('hidden');
+      }
+      refreshAllControlStyles();
+    }
+
+    function refreshAllControlStyles() {
+      // LN buttons
+      document.querySelectorAll('[data-ln-field]').forEach(btn => {
+        const field = btn.dataset.lnField;
+        const val = btn.dataset.lnVal;
+        btn.classList.remove('active-green', 'active-red', 'active-amber', 'active-gray');
+        if (invState.ln[field] === val) {
+          if (val === 'MATCH') btn.classList.add('active-green');
+          else if (val === 'MISMATCH') btn.classList.add('active-red');
+          else if (val === 'ACQUAINTANCE') btn.classList.add('active-amber');
+          else btn.classList.add('active-gray');
+        }
+      });
+
+      // Single select buttons
+      document.querySelectorAll('[data-single-key]').forEach(btn => {
+        const key = btn.dataset.singleKey;
+        const code = btn.dataset.code;
+        btn.classList.toggle('active-blue', invState[key] === code);
+      });
+
+      // Multi select buttons
+      document.querySelectorAll('[data-multi-key]').forEach(btn => {
+        const key = btn.dataset.multiKey;
+        const code = btn.dataset.code;
+        btn.classList.toggle('active-blue', invState[key].has(code));
+      });
+    }
+
+    // =========================================================================
+    // 3. LOGIN & SESSION MANAGEMENT
+    // =========================================================================
+    function switchLoginTab(tab) {
+      const isEmp = tab === 'employee';
+      document.getElementById('empLoginForm').classList.toggle('hidden', !isEmp);
+      document.getElementById('mgrLoginForm').classList.toggle('hidden', isEmp);
+
+      document.getElementById('tabEmpBtn').className = isEmp
+        ? 'py-3 text-sm font-semibold text-spectrum border-b-2 border-spectrum bg-white'
+        : 'py-3 text-sm font-semibold text-slate-500 hover:text-slate-700 border-b-2 border-transparent';
+
+      document.getElementById('tabMgrBtn').className = !isEmp
+        ? 'py-3 text-sm font-semibold text-spectrum border-b-2 border-spectrum bg-white'
+        : 'py-3 text-sm font-semibold text-slate-500 hover:text-slate-700 border-b-2 border-transparent';
+    }
+
+    function handleEmployeeLogin(e) {
+      e.preventDefault();
+      const pid = document.getElementById('empPidInput').value.trim().toUpperCase();
+      const name = document.getElementById('empNameInput').value.trim();
+      if (!pid || !name) return;
+
+      currentUser = { role: 'employee', pid, name };
+      sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentUser));
+      routeBySession();
+      showToast(`Welcome, ${name} (${pid})`, 'success');
+    }
+
+    function handleManagerLogin(e) {
+      e.preventDefault();
+      const name = document.getElementById('mgrNameInput').value.trim() || 'Manager';
+      const pwd = document.getElementById('mgrPwdInput').value;
+      const storedPwd = localStorage.getItem(STORAGE_KEYS.MGR_PWD) || 'Manager@123';
+      const errEl = document.getElementById('mgrLoginError');
+
+      if (pwd !== storedPwd) {
+        errEl.textContent = 'Incorrect manager password. Please try again.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      currentUser = { role: 'manager', name };
+      sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentUser));
+      routeBySession();
+      showToast(`Signed in to Manager Dashboard (${name})`, 'success');
+    }
+
+    function routeBySession() {
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('employeeView').classList.add('hidden');
+      document.getElementById('managerView').classList.add('hidden');
+
+      if (!currentUser) {
+        document.getElementById('loginView').classList.remove('hidden');
+        return;
+      }
+
+      if (currentUser.role === 'employee') {
+        document.getElementById('hdrEmpName').textContent = currentUser.name;
+        document.getElementById('hdrEmpPid').textContent = currentUser.pid;
+        document.getElementById('employeeView').classList.remove('hidden');
+        updateEmployeeShiftCount();
+      } else {
+        document.getElementById('hdrMgrName').textContent = currentUser.name;
+        document.getElementById('managerView').classList.remove('hidden');
+        renderManagerDashboard();
+      }
+    }
+
+    function logout() {
+      currentUser = null;
+      sessionStorage.removeItem(STORAGE_KEYS.SESSION);
+      document.getElementById('mgrPwdInput').value = '';
+      routeBySession();
+    }
+
+    // =========================================================================
+    // 4. PDF UPLOAD, DRAG-AND-DROP & TEXT PARSER
+    // =========================================================================
+    function setupDragAndDrop() {
+      const zone = document.getElementById('pdfDropZone');
+      ['dragenter', 'dragover'].forEach(evt => {
+        zone.addEventListener(evt, e => {
+          e.preventDefault();
+          zone.classList.add('border-spectrum', 'bg-blue-50');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evt => {
+        zone.addEventListener(evt, e => {
+          e.preventDefault();
+          zone.classList.remove('border-spectrum', 'bg-blue-50');
+        });
+      });
+      zone.addEventListener('drop', e => {
+        const file = e.dataTransfer.files[0];
+        if (file) processPdfFile(file);
+      });
+    }
+
+    function handlePdfFileSelect(e) {
+      const file = e.target.files[0];
+      if (file) processPdfFile(file);
+      e.target.value = '';
+    }
+
+    async function processPdfFile(file) {
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
+        showToast('Please select a valid PDF file.', 'error');
+        return;
+      }
+
+      // Auto-extract ticket/order number from filename if present (e.g., FraudReport_109172150_20261227.pdf)
+      const fnMatch = file.name.match(/FraudReport_(\d+)/i);
+      if (fnMatch && !document.getElementById('orderNumberInput').value.trim()) {
+        document.getElementById('orderNumberInput').value = fnMatch[1];
+      }
+
+      const badge = document.getElementById('pdfStatusBadge');
+      badge.textContent = 'Parsing PDF...';
+      badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500 text-white';
+
+      if (!window.pdfjsLib) {
+        badge.textContent = 'PDF.js Unavailable — Use Paste';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-red-600 text-white';
+        document.getElementById('pasteFallbackBox').classList.remove('hidden');
+        showToast('PDF.js could not load. Please use the Quick Paste fallback.', 'error');
+        return;
+      }
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const loadingTask = window.pdfjsLib.getDocument({ data: arrayBuffer, disableWorker: true });
+        const pdf = await loadingTask.promise;
+        let fullText = '';
+
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+          const page = await pdf.getPage(pageNum);
+          const content = await page.getTextContent();
+          const pageText = content.items.map(item => item.str).join(' ');
+          fullText += `\n--- PAGE ${pageNum} ---\n` + pageText;
+        }
+
+        parseAiReportText(fullText, file.name);
+        badge.textContent = `Loaded: ${file.name}`;
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-600 text-white';
+        showToast('Agentic AI PDF parsed successfully!', 'success');
+      } catch (err) {
+        console.error('PDF Parse Error:', err);
+        badge.textContent = 'Parse Error — Use Paste';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-red-600 text-white';
+        document.getElementById('pasteFallbackBox').classList.remove('hidden');
+        showToast('Could not parse PDF directly. Use Quick Paste fallback.', 'error');
+      }
+    }
+
+    function togglePasteFallback() {
+      const box = document.getElementById('pasteFallbackBox');
+      box.classList.toggle('hidden');
+      document.getElementById('pasteChevron').innerHTML = box.classList.contains('hidden') ? '&#9662;' : '&#9652;';
+    }
+
+    function parsePastedText() {
+      const raw = document.getElementById('rawPdfTextInput').value.trim();
+      if (!raw) {
+        showToast('Please paste the PDF text first.', 'error');
+        return;
+      }
+      parseAiReportText(raw, 'Pasted Text');
+      const badge = document.getElementById('pdfStatusBadge');
+      badge.textContent = 'Parsed from Pasted Text';
+      badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-600 text-white';
+      showToast('Pasted AI Report text parsed!', 'success');
+    }
+
+    function parseAiReportText(text, sourceLabel) {
+      const clean = text.replace(/\s+/g, ' ').trim();
+
+      // 1. Report Date
+      const dateMatch = clean.match(/(\d{4}-\d{2}-\d{2})/);
+      document.getElementById('aiReportDate').value = dateMatch ? dateMatch[1] : '';
+
+      // 2. Customer Name
+      let custName = '';
+      const namePlacedMatch = clean.match(/placed by\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/i);
+      const nameTableMatch = clean.match(/Name\s+([A-Z]+,\s*[A-Z]+)/);
+      if (nameTableMatch) custName = nameTableMatch[1];
+      else if (namePlacedMatch) custName = namePlacedMatch[1];
+      document.getElementById('aiCustomerName').value = custName;
+
+      // 3. Address
+      const addrMatch = clean.match(/Address\s+(\d+\s+[A-Za-z0-9\s,\-#]+?\b\d{5}(?:-\d{4})?)/i);
+      document.getElementById('aiAddress').value = addrMatch ? addrMatch[1].trim() : '';
+
+      // 4. Core Connect Date
+      const connMatch = clean.match(/connected on\s+([A-Za-z]+\s+\d{1,2},\s+\d{4}|\d{4}-\d{2}-\d{2})/i);
+      document.getElementById('aiConnectDate').value = connMatch ? connMatch[1] : '';
+
+      // 5. Account Flags
+      const extractYesNo = (label) => {
+        const m = clean.match(new RegExp(label + '\\s+(Yes|No)', 'i'));
+        return m ? (m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase()) : 'Unknown';
+      };
+      document.getElementById('aiTenuredFlag').value = extractYesNo('Tenured Account');
+      document.getElementById('aiAccountLock').value = extractYesNo('Account Lock');
+      document.getElementById('aiPrevFraud').value = extractYesNo('Previous Fraud');
+      document.getElementById('aiIdUploaded').value = extractYesNo('ID Uploaded');
+
+      // 6. Order Value
+      if (/order value is greater than 500\s*-\s*MATCHED|high-value order|Order value is high|OR1\b/i.test(clean)) {
+        document.getElementById('aiOrderValue').value = 'High';
+      } else if (/low-value|low end device|OR2\b/i.test(clean)) {
+        document.getElementById('aiOrderValue').value = 'Low';
+      } else {
+        document.getElementById('aiOrderValue').value = 'Unknown';
+      }
+
+      // 7. Sales Channel
+      if (/retail channel|retail store|OR14\b/i.test(clean)) {
+        document.getElementById('aiSalesChannel').value = 'Retail';
+      } else if (/online channel|web\/online|placed online|OR16\b/i.test(clean)) {
+        document.getElementById('aiSalesChannel').value = 'Online';
+      } else if (/telesales|OR15\b/i.test(clean)) {
+        document.getElementById('aiSalesChannel').value = 'Telesales';
+      } else if (/direct sales|OR13\b/i.test(clean)) {
+        document.getElementById('aiSalesChannel').value = 'Direct Sales';
+      } else {
+        document.getElementById('aiSalesChannel').value = 'Unknown';
+      }
+
+      // 8. Data Crawler
+      if (/Data Crawler.*?(?:linked|fraud flag\s+yes|DC[1-6])/i.test(clean)) {
+        document.getElementById('aiDataCrawler').value = 'Linkages Found';
+      } else {
+        document.getElementById('aiDataCrawler').value = 'No Records';
+      }
+
+      // 9. Fraud Codes (capture both valid SOP codes and known AI invalid codes like FR2)
+      const codeSectionMatch = clean.match(/Fraud Codes([\s\S]{0,600})/i);
+      const searchZone = codeSectionMatch ? codeSectionMatch[1] : clean;
+      const codeMatches = searchZone.match(/\b(?:AC\d{1,2}|AD\d|DC\d|FR\d{1,2}|F\d{1,2}|L\d{1,3}|OR\d{1,2}|OC\d|K0\d|S\d{2}|NFS|NF\d|RD\d)\b/g) || [];
+      const uniqueCodes = [...new Set(codeMatches)];
+      document.getElementById('aiFraudCodesInput').value = uniqueCodes.join(', ');
+      renderAiCodeValidation();
+
+      // 10. Recommendation
+      const recMatch = clean.match(/Recommendation\s+([A-Za-z0-9\/\s\-]{1,35}?)(?:\s+Others|\s+AI_SUMMARY|$)/i);
+      document.getElementById('aiRecommendation').value = recMatch ? recMatch[1].trim() : 'NA';
+
+      // 11. Overall Summary
+      const sumMatch = clean.match(/Investigation Summary\s+([\s\S]{20,600}?)(?:Agent OS|Non-Fraud Indicators|Fraud Codes|$)/i);
+      document.getElementById('aiOverallSummary').value = sumMatch ? sumMatch[1].trim() : '';
+
+      // 12. Non-Fraud & Fraud Indicators
+      const nonFraudItems = [];
+      if (/identity and contact information align/i.test(clean)) nonFraudItems.push('Identity & contact info align with account details');
+      if (/retail channel/i.test(clean)) nonFraudItems.push('Order placed through retail channel');
+      if (/Catfish check(?:ing)? (?:passed|completed)/i.test(clean)) nonFraudItems.push('Catfish check passed with valid ID');
+      document.getElementById('aiNonFraudIndicators').value = nonFraudItems.join('; ');
+
+      const fraudItems = [];
+      if (/IP address.*known bad/i.test(clean)) fraudItems.push('IP address flagged as known bad (high risk)');
+      if (/Order value is high/i.test(clean)) fraudItems.push('Order value is high');
+      if (/relatively new/i.test(clean)) fraudItems.push('Account is relatively new');
+      document.getElementById('aiFraudIndicators').value = fraudItems.join('; ');
+    }
+
+    function loadSampleReport() {
+      const sampleText = `Fraud Investigation Report 2026-12-27 Report Date
+Overall Summary
+Name MILLAN, MARIO mario millan
+Address 736 ORIZABA AVE, APT 6, LONG BEACH, CA, 90804-4951
+Investigation Summary
+The evidence shows a high-value order for an iPhone 18 Pro Max placed by Mario Millan. The account is relatively new, having been connected on February 2, 2026. The IP address used for the order is flagged as known bad with a high risk level. However, the customer's identity and contact information align with the account details, and the order was placed through a retail channel. The enrichment results and validation steps provide mixed signals, with some indicating potential fraud risks and others supporting legitimate activity.
+Check if order value is greater than 500 - MATCHED
+Catfish checking completed - MATCHED
+Flags
+Account Lock No
+Previous Fraud No
+Tenured Account Yes
+ID Uploaded Yes
+Data Crawler Last 12 months orders SSN Credit Card Phone Number Email Fraud Flag
+Fraud Codes
+AC1 - New Account, Self-Install
+AC4 - Established Account with Valid Payments
+AD1 - Valid ID
+FR2 - Bill-To Ship-To Mismatch
+OR1 - High-Risk Equipment Order
+Recommendation NA`;
+
+      document.getElementById('orderNumberInput').value = '109172150';
+      parseAiReportText(sampleText, 'Sample_FraudReport_109172150.pdf');
+      const badge = document.getElementById('pdfStatusBadge');
+      badge.textContent = 'Sample Loaded: FraudReport_109172150.pdf';
+      badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-sky-600 text-white';
+      showToast('Loaded sample Charter Agentic AI Fraud Report!', 'info');
+    }
+
+    // =========================================================================
+    // 5. SOP CODE VALIDATOR
+    // =========================================================================
+    function analyzeAiCodes(codesArray) {
+      const warnings = [];
+      const invalidCodes = [];
+
+      codesArray.forEach(code => {
+        if (!VALID_SOP_CODES.has(code)) {
+          invalidCodes.push(code);
+          if (code === 'FR2') {
+            warnings.push('Invalid SOP Code "FR2" (should be "F2" - Bill to Ship Mismatch)');
+          } else {
+            warnings.push(`Invalid / Non-SOP Code "${code}"`);
+          }
+        }
+      });
+
+      if ((codesArray.includes('AC1') || codesArray.includes('AC2')) && codesArray.includes('AC4')) {
+        warnings.push('Contradictory Tenure Codes: AC1/AC2 (New <6m) & AC4 (Established >=6m) used together');
+      }
+      if (codesArray.includes('OR1') && codesArray.includes('OR2')) {
+        warnings.push('Contradictory Order Value Codes: OR1 (High) & OR2 (Low) used together');
+      }
+      if (codesArray.includes('NFS') && codesArray.some(c => ['S01','S02','S18','S19','S54'].includes(c))) {
+        warnings.push('Contradictory Verdict Codes: NFS combined with Fraud Type code');
+      }
+
+      return { invalidCodes, warnings };
+    }
+
+    function renderAiCodeValidation() {
+      const raw = document.getElementById('aiFraudCodesInput').value;
+      const codes = raw.split(/[\s,]+/).map(c => c.trim().toUpperCase()).filter(Boolean);
+      const box = document.getElementById('aiCodeValidatorBox');
+
+      if (!codes.length) {
+        box.innerHTML = '';
+        return;
+      }
+
+      const { invalidCodes, warnings } = analyzeAiCodes(codes);
+      let html = codes.map(c => {
+        const isInvalid = invalidCodes.includes(c);
+        const cls = isInvalid
+          ? 'bg-red-100 text-red-800 border-red-300'
+          : 'bg-slate-100 text-slate-700 border-slate-300';
+        return `<span class="px-2 py-0.5 text-[11px] font-mono font-bold rounded border ${cls}">${c}${isInvalid ? ' ⚠' : ''}</span>`;
+      }).join('');
+
+      if (warnings.length) {
+        html += `<div class="w-full mt-1.5 p-2 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-900 space-y-0.5">
+          <div class="font-bold">SOP Validation Warnings:</div>
+          ${warnings.map(w => `<div>&bull; ${w}</div>`).join('')}
+        </div>`;
+      }
+      box.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 6. COMPARISON ENGINE, MEMO GENERATOR & SAVE CASE
+    // =========================================================================
+    function getInvestigatorCodes() {
+      const codes = [];
+
+      // LexisNexis
+      if (invState.lnNoProfile) {
+        codes.push('L9');
+      } else {
+        const isFullMatch =
+          invState.ln.serviceAddr === 'MATCH' &&
+          invState.ln.dob === 'MATCH' &&
+          invState.ln.phone === 'MATCH' &&
+          invState.ln.ssn === 'MATCH';
+
+        if (isFullMatch) {
+          codes.push('L10');
+          if (invState.ln.email === 'MATCH') codes.push('L11');
+          else if (invState.ln.email === 'MISMATCH' || invState.ln.email === 'ACQUAINTANCE') codes.push('L12');
+          if (invState.ln.billingAddr === 'MATCH') codes.push('L13');
+          else if (invState.ln.billingAddr === 'MISMATCH' || invState.ln.billingAddr === 'ACQUAINTANCE') codes.push('L14');
+        } else {
+          LN_FIELDS.forEach(f => {
+            const st = invState.ln[f.id];
+            if (st === 'MATCH') codes.push(f.matchCode);
+            else if (st === 'MISMATCH' || st === 'ACQUAINTANCE') codes.push(f.mismatchCode);
+          });
+        }
+      }
+
+      // AgentOS
+      invState.agentOs.forEach(c => codes.push(c));
+
+      // TMS Order Info
+      if (invState.orderValue) codes.push(invState.orderValue);
+      if (invState.payment) codes.push(invState.payment);
+      if (invState.channel) codes.push(invState.channel);
+      if (invState.decision) codes.push(invState.decision);
+      invState.indicators.forEach(c => codes.push(c));
+
+      // Catfish
+      if (invState.catfish && invState.catfish !== 'NONE') codes.push(invState.catfish);
+
+      // Data Crawler
+      if (invState.dcStatus === 'linked') {
+        invState.dcCodes.forEach(c => codes.push(c));
+      }
+
+      // Verdict Code
+      const verdict = document.getElementById('verdictSelect').value;
+      if (verdict === 'NFS_NO_DOCS' || verdict === 'NFS_WITH_DOCS') codes.push('NFS');
+      else if (['S19','S18','S02','S01','S54'].includes(verdict)) codes.push(verdict);
+
+      return [...new Set(codes)];
+    }
+
+    function generateTmsMemo(orderNum, pid, codesStr, verdict) {
+      const ord = orderNum || 'ORDER_NUMBER';
+      const p = pid || 'PID';
+      const templates = {
+        NFS_NO_DOCS: `**FPT** REVIEWED ORDER. FRAUD NOT SUSPECTED. RELEASED FOR PROCESSING. NO DOCS NEEDED. CX COMMUNICATION VIA (NONE ATTEMPTED). ADVISE CX TO STAND BY FOR EMAIL CONTAINING ORDER UPDATES. (${ord}) (${p}) (${codesStr})`,
+        NFS_WITH_DOCS: `**FPT** REVIEWED ORDER. FRAUD NOT SUSPECTED. RELEASED FOR PROCESSING. DOCS PROVIDED AND VALIDATED. CX COMMUNICATION VIA (NONE ATTEMPTED). ADVISE CX TO STAND BY FOR EMAIL CONTAINING ORDER UPDATES. (${ord}) (${p}) (${codesStr})`,
+        MANUAL_RED: `**FPT** REVIEWED ORDER. INSUFFICIENT INFO AVAILABLE TO CLEAR MOBILE ORDER. COURTESY CALL MADE (PHONE NUMBER), AND EMAIL SENT FOR DOCS. IF THE CX CALLS IN, PLEASE REFER TO THEIR EMAIL FOR DOCUMENT UPLOAD. DO NOT TRANSFER TO FPT. (${ord}) (${p}) (${codesStr})`,
+        S19: `**FPT** DO NOT RECONNECT ACCT. DISCO DUE TO SUSPECTED SUB FRAUD. REFER CX TO A SPECTRUM STORE WITH ID AND POR. STORE REP SHOULD CONTACT FPT TO FACILITATE SENDING DOCS. (${ord}) (${p}) (${codesStr})`,
+        S18: `**FPT** DO NOT RECONNECT ACCT. DISCO DUE TO CONFIRMED SUB FRAUD. REFER CX TO A SPECTRUM STORE WITH ID AND POR. STORE REP SHOULD CONTACT FPT TO FACILITATE SENDING DOCS. (${ord}) (${p}) (${codesStr})`,
+        S02: `**FPT** DO NOT RECONNECT MOBILE ACCT. MOBILE ACCT DISCO DUE TO SUSPECTED ATO FRAUD. ADVISE CX TO GO TO A SPECTRUM STORE WITH ID AND POR. STORE REP SHOULD CONTACT FPT TO FACILITATE SENDING DOCS. (${ord}) (${p}) (${codesStr})`,
+        S01: `**FPT** DO NOT RECONNECT MOBILE ACCT. ACCT DISCO DUE TO CONFIRMED ATO FRAUD. ADVISED CX IF THEY WANT TO REACTIVATE MOBILE ACCT, TO GO TO A SPECTRUM STORE WITH ID AND POR. STORE REP SHOULD CONTACT FPT TO FACILITATE SENDING DOCS. (${ord}) (${p}) (${codesStr})`,
+        S54: `**FPT** DO NOT RECONNECT ACCT. DISCO DUE TO SYNTHETIC FRAUD. REFER CX TO A SPECTRUM STORE WITH ID AND POR. STORE REP SHOULD CONTACT FPT TO FACILITATE SENDING DOCS. (${ord}) (${p}) (${codesStr})`
+      };
+      return templates[verdict] || templates.NFS_NO_DOCS;
+    }
+
+    function runComparisonAndSave() {
+      const orderNum = document.getElementById('orderNumberInput').value.trim() || 'N/A';
+      const aiCodes = document.getElementById('aiFraudCodesInput').value
+        .split(/[\s,]+/).map(c => c.trim().toUpperCase()).filter(Boolean);
+      const { warnings: sopWarnings } = analyzeAiCodes(aiCodes);
+      const invCodes = getInvestigatorCodes();
+
+      // Gather AI values
+      const aiTenured = document.getElementById('aiTenuredFlag').value;
+      const aiOrderVal = document.getElementById('aiOrderValue').value;
+      const aiChannel = document.getElementById('aiSalesChannel').value;
+      const aiIdUploaded = document.getElementById('aiIdUploaded').value;
+      const aiDc = document.getElementById('aiDataCrawler').value;
+      const aiRec = document.getElementById('aiRecommendation').value.trim() || 'NA';
+      const aiSummary = document.getElementById('aiOverallSummary').value.trim() || 'No AI summary parsed.';
+
+      // Gather Investigator values
+      const invTenureStr = [...invState.agentOs].join(', ') || 'Not Selected';
+      const invValStr = invState.orderValue === 'OR1' ? 'High (> $499.99)' : (invState.orderValue === 'OR2' ? 'Low (<= $499.99)' : 'Not Selected');
+      const channelMap = { OR13: 'Direct Sales', OR14: 'Retail', OR15: 'Telesales', OR16: 'Online' };
+      const invChannelStr = channelMap[invState.channel] || 'Not Selected';
+
+      const lnSummaryParts = [];
+      if (invState.lnNoProfile) {
+        lnSummaryParts.push('No Profile Found (L9)');
+      } else {
+        LN_FIELDS.forEach(f => {
+          if (invState.ln[f.id] !== 'NA') lnSummaryParts.push(`${f.label}: ${invState.ln[f.id]}`);
+        });
+      }
+      const lnComment = document.getElementById('lnCommentInput').value.trim();
+      const invLnStr = (lnSummaryParts.join(', ') || 'Not Verified') + (lnComment ? ` | Note: ${lnComment}` : '');
+
+      const invCatfishStr = invState.catfish === 'NONE' ? 'Not Uploaded' : invState.catfish;
+      const dcComment = document.getElementById('dcCommentInput').value.trim();
+      const invDcStr = invState.dcStatus === 'clean'
+        ? 'No Linkage Found'
+        : `Linked (${[...invState.dcCodes].join(', ') || 'No DC code'})${dcComment ? ' - ' + dcComment : ''}`;
+
+      const verdictEl = document.getElementById('verdictSelect');
+      const verdictCode = verdictEl.value;
+      const verdictLabel = verdictEl.options[verdictEl.selectedIndex].text;
+      const invNotes = document.getElementById('invNotesInput').value.trim();
+
+      // Build Comparison Rows
+      const rows = [];
+
+      // 1. Account Tenure
+      let tenureStatus = 'ALIGNED';
+      const aiHasAC12 = aiCodes.includes('AC1') || aiCodes.includes('AC2');
+      const aiHasAC4 = aiCodes.includes('AC4');
+      if (aiHasAC12 && aiHasAC4) tenureStatus = 'SOP ERROR';
+      else if (invState.agentOs.has('AC4') && aiTenured === 'No') tenureStatus = 'DISCREPANCY';
+      else if ((invState.agentOs.has('AC1') || invState.agentOs.has('AC2')) && aiTenured === 'Yes') tenureStatus = 'DISCREPANCY';
+      rows.push({
+        param: 'Account Tenure',
+        ai: `Tenured: ${aiTenured} (Codes: ${aiCodes.filter(c => c.startsWith('AC')).join(', ') || 'None'})`,
+        inv: invTenureStr,
+        status: tenureStatus
+      });
+
+      // 2. Order Value
+      let valStatus = 'ALIGNED';
+      if (aiOrderVal !== 'Unknown' && invState.orderValue) {
+        if ((aiOrderVal === 'High' && invState.orderValue !== 'OR1') || (aiOrderVal === 'Low' && invState.orderValue !== 'OR2')) {
+          valStatus = 'DISCREPANCY';
+        }
+      }
+      rows.push({
+        param: 'Order Value',
+        ai: aiOrderVal,
+        inv: invValStr,
+        status: valStatus
+      });
+
+      // 3. Sales Channel
+      let chanStatus = 'ALIGNED';
+      if (aiChannel !== 'Unknown' && invChannelStr !== 'Not Selected' && aiChannel.toLowerCase() !== invChannelStr.toLowerCase()) {
+        chanStatus = 'DISCREPANCY';
+      }
+      rows.push({
+        param: 'Sales Channel',
+        ai: aiChannel,
+        inv: invChannelStr,
+        status: chanStatus
+      });
+
+      // 4. LexisNexis Identity
+      const hasLnMismatchOrAcq = invState.lnNoProfile || Object.values(invState.ln).some(v => v === 'MISMATCH' || v === 'ACQUAINTANCE');
+      const aiClaimsAligned = /identity and contact information align/i.test(aiSummary) || /identity.*align/i.test(document.getElementById('aiNonFraudIndicators').value);
+      const lnStatus = (hasLnMismatchOrAcq && aiClaimsAligned) ? 'DISCREPANCY' : 'ALIGNED';
+      rows.push({
+        param: 'LexisNexis Identity',
+        ai: aiClaimsAligned ? 'AI states identity/contact align' : 'See PDF matrix',
+        inv: invLnStr,
+        status: lnStatus
+      });
+
+      // 5. Catfish ID
+      let catStatus = 'ALIGNED';
+      if (aiIdUploaded === 'Yes' && invState.catfish === 'NONE') catStatus = 'DISCREPANCY';
+      else if (aiIdUploaded === 'No' && invState.catfish !== 'NONE') catStatus = 'DISCREPANCY';
+      else if (aiCodes.includes('AD1') && ['AD2','AD3','AD4','AD5'].includes(invState.catfish)) catStatus = 'DISCREPANCY';
+      rows.push({
+        param: 'Catfish Authentic ID',
+        ai: `ID Uploaded: ${aiIdUploaded} (${aiCodes.filter(c => c.startsWith('AD')).join(', ') || 'No AD code'})`,
+        inv: invCatfishStr,
+        status: catStatus
+      });
+
+      // 6. Data Crawler
+      let dcCompStatus = 'ALIGNED';
+      if ((aiDc === 'No Records' && invState.dcStatus === 'linked') || (aiDc === 'Linkages Found' && invState.dcStatus === 'clean')) {
+        dcCompStatus = 'DISCREPANCY';
+      }
+      rows.push({
+        param: 'Data Crawler Linkages',
+        ai: aiDc,
+        inv: invDcStr,
+        status: dcCompStatus
+      });
+
+      // 7. Fraud Codes
+      let codeCompStatus = 'ALIGNED';
+      if (sopWarnings.length > 0) codeCompStatus = 'SOP ERROR';
+      else if (aiCodes.length > 0 && aiCodes.some(c => !invCodes.includes(c))) codeCompStatus = 'DISCREPANCY';
+      rows.push({
+        param: 'Fraud Codes',
+        ai: aiCodes.join(', ') || 'None',
+        inv: invCodes.join(', ') || 'None',
+        status: codeCompStatus
+      });
+
+      // 8. Overall Verdict
+      let verdictStatus = 'ALIGNED';
+      if (aiRec === 'NA' || aiRec === '') verdictStatus = 'DISCREPANCY';
+      rows.push({
+        param: 'Overall Verdict',
+        ai: `Recommendation: ${aiRec}`,
+        inv: verdictLabel,
+        status: verdictStatus
+      });
+
+      // Calculate Accuracy
+      const alignedCount = rows.filter(r => r.status === 'ALIGNED').length;
+      const discrepancyCount = rows.length - alignedCount;
+      const accuracyPct = Math.round((alignedCount / rows.length) * 100);
+
+      // Render Comparison Table
+      const tbody = document.getElementById('comparisonTableBody');
+      tbody.innerHTML = rows.map(r => {
+        const pillCls = r.status === 'ALIGNED'
+          ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+          : (r.status === 'SOP ERROR' ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-red-100 text-red-800 border-red-200');
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-semibold text-slate-800">${r.param}</td>
+            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(r.ai)}</td>
+            <td class="py-2.5 px-3 text-slate-800 font-medium">${escapeHtml(r.inv)}</td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded-full border ${pillCls}">${r.status}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Accuracy Badge
+      const accBadge = document.getElementById('accuracyBadge');
+      accBadge.textContent = `${accuracyPct}% Aligned — ${discrepancyCount} Discrepanc${discrepancyCount === 1 ? 'y' : 'ies'} Found`;
+      accBadge.className = accuracyPct >= 80
+        ? 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500 text-white'
+        : (accuracyPct >= 50 ? 'px-3 py-1 rounded-full text-xs font-bold bg-amber-500 text-white' : 'px-3 py-1 rounded-full text-xs font-bold bg-red-500 text-white');
+
+      // Generate Combined Summary Text
+      const discrepancyLines = rows
+        .filter(r => r.status !== 'ALIGNED')
+        .map(r => `  - [${r.status}] ${r.param}: AI="${r.ai}" vs Investigator="${r.inv}"`);
+
+      const combinedSummary = [
+        `=== FPT AGENTIC AI AUDIT & INVESTIGATION SUMMARY ===`,
+        `Order/Ticket #: ${orderNum} | Investigator: ${currentUser.name} (${currentUser.pid}) | Date: ${new Date().toLocaleString()}`,
+        `AI Accuracy Score: ${accuracyPct}% (${alignedCount}/${rows.length} aligned)`,
+        ``,
+        `[1] AGENTIC AI PDF REPORT:`,
+        `  - Summary: ${aiSummary}`,
+        `  - AI Codes: ${aiCodes.join(', ') || 'None'}`,
+        `  - SOP Warnings: ${sopWarnings.length ? sopWarnings.join('; ') : 'None'}`,
+        `  - AI Recommendation: ${aiRec}`,
+        ``,
+        `[2] INVESTIGATOR VERIFIED FINDINGS:`,
+        `  - Verdict: ${verdictLabel}`,
+        `  - Verified SOP Codes: ${invCodes.join(', ') || 'None'}`,
+        `  - LexisNexis: ${invLnStr}`,
+        `  - AgentOS Tenure: ${invTenureStr}`,
+        `  - Order Value / Channel: ${invValStr} / ${invChannelStr}`,
+        `  - Catfish ID: ${invCatfishStr}`,
+        `  - Data Crawler: ${invDcStr}`,
+        invNotes ? `  - Additional Notes: ${invNotes}` : null,
+        ``,
+        `[3] DISCREPANCIES & AI ERRORS (${discrepancyCount}):`,
+        discrepancyLines.length ? discrepancyLines.join('\n') : '  - None (AI report fully aligned with investigation)'
+      ].filter(Boolean).join('\n');
+
+      const tmsMemo = generateTmsMemo(orderNum, currentUser.pid, invCodes.join(','), verdictCode);
+
+      document.getElementById('combinedSummaryOutput').value = combinedSummary;
+      document.getElementById('tmsMemoOutput').value = tmsMemo;
+      document.getElementById('comparisonOutputSection').classList.remove('hidden');
+      document.getElementById('comparisonOutputSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+      // Save to LocalStorage
+      const record = {
+        id: `${currentUser.pid}_${orderNum}_${Date.now()}`,
+        timestamp: new Date().toLocaleString(),
+        isoDate: new Date().toISOString(),
+        employeePid: currentUser.pid,
+        employeeName: currentUser.name,
+        orderNumber: orderNum,
+        aiAccuracyPct: accuracyPct,
+        discrepancyCount,
+        aiSummary,
+        aiCodes: aiCodes.join(', '),
+        sopWarnings: sopWarnings.join('; '),
+        verdictCode,
+        verdictLabel,
+        investigatorCodes: invCodes.join(', '),
+        lnDetails: invLnStr,
+        dataCrawlerFindings: invDcStr,
+        fullComparisonSummary: combinedSummary,
+        tmsMemo
+      };
+
+      const logs = getStoredLogs();
+      logs.unshift(record);
+      saveStoredLogs(logs);
+      updateEmployeeShiftCount();
+      showToast('Comparison generated & case saved to shift log!', 'success');
+    }
+
+    function clearCurrentCase() {
+      document.getElementById('orderNumberInput').value = '';
+      ['aiReportDate','aiConnectDate','aiCustomerName','aiAddress','aiRecommendation',
+       'aiFraudCodesInput','aiNonFraudIndicators','aiFraudIndicators','aiOverallSummary',
+       'rawPdfTextInput','lnCommentInput','dcCommentInput','invNotesInput'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      ['aiTenuredFlag','aiAccountLock','aiPrevFraud','aiIdUploaded','aiOrderValue','aiSalesChannel'].forEach(id => {
+        document.getElementById(id).value = 'Unknown';
+      });
+      document.getElementById('aiDataCrawler').value = 'No Records';
+      document.getElementById('verdictSelect').value = 'NFS_NO_DOCS';
+      document.getElementById('aiCodeValidatorBox').innerHTML = '';
+      document.getElementById('lnCommentWrapper').classList.add('hidden');
+      document.getElementById('comparisonOutputSection').classList.add('hidden');
+
+      const badge = document.getElementById('pdfStatusBadge');
+      badge.textContent = 'No PDF Loaded';
+      badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-200';
+
+      invState = createInitialInvState();
+      setDataCrawlerStatus('clean');
+      refreshAllControlStyles();
+      showToast('Cleared workspace for next case.', 'info');
+    }
+
+    // =========================================================================
+    // 7. LOCALSTORAGE, JSON EXPORT/IMPORT & EXCEL/CSV EXPORT
+    // =========================================================================
+    function getStoredLogs() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS) || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveStoredLogs(logs) {
+      localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
+    }
+
+    function updateEmployeeShiftCount() {
+      if (!currentUser || currentUser.role !== 'employee') return;
+      const myLogs = getStoredLogs().filter(l => l.employeePid === currentUser.pid);
+      document.getElementById('empShiftCount').textContent = myLogs.length;
+    }
+
+    function exportEmployeeJson() {
+      const myLogs = getStoredLogs().filter(l => l.employeePid === currentUser.pid);
+      if (!myLogs.length) {
+        showToast('No saved cases in your shift log yet.', 'error');
+        return;
+      }
+      const blob = new Blob([JSON.stringify(myLogs, null, 2)], { type: 'application/json' });
+      const dateStr = new Date().toISOString().slice(0, 10);
+      triggerDownload(blob, `FPT_ShiftLog_${currentUser.pid}_${dateStr}.json`);
+      showToast(`Exported ${myLogs.length} case(s) to JSON for Manager.`, 'success');
+    }
+
+    function exportEmployeeExcel() {
+      const myLogs = getStoredLogs().filter(l => l.employeePid === currentUser.pid);
+      if (!myLogs.length) {
+        showToast('No saved cases in your shift log yet.', 'error');
+        return;
+      }
+      const dateStr = new Date().toISOString().slice(0, 10);
+      exportLogsToWorkbook(myLogs, `FPT_My_Audit_Report_${currentUser.pid}_${dateStr}`);
+    }
+
+    function exportMasterExcel() {
+      const logs = getStoredLogs();
+      if (!logs.length) {
+        showToast('No reports available to export.', 'error');
+        return;
+      }
+      const dateStr = new Date().toISOString().slice(0, 10);
+      exportLogsToWorkbook(logs, `FPT_Master_AI_Audit_Report_${dateStr}`);
+    }
+
+    function exportLogsToWorkbook(logs, baseFilename) {
+      const rows = logs.map(l => ({
+        'Date/Time': l.timestamp,
+        'Employee PID': l.employeePid,
+        'Employee Name': l.employeeName,
+        'Order/Ticket #': l.orderNumber,
+        'AI Accuracy %': l.aiAccuracyPct,
+        'Discrepancies': l.discrepancyCount,
+        'AI Summary': l.aiSummary,
+        'AI Codes': l.aiCodes,
+        'SOP Warnings': l.sopWarnings,
+        'Investigator Verdict': l.verdictLabel,
+        'Investigator Codes': l.investigatorCodes,
+        'LN Details & Acquaintance Comments': l.lnDetails,
+        'Data Crawler Findings': l.dataCrawlerFindings,
+        'Full Comparison Summary': l.fullComparisonSummary,
+        'TMS Memo': l.tmsMemo
+      }));
+
+      // Build Agent & AI Summary Sheet
+      const agentMap = {};
+      logs.forEach(l => {
+        const key = `${l.employeePid} - ${l.employeeName}`;
+        if (!agentMap[key]) {
+          agentMap[key] = { pid: l.employeePid, name: l.employeeName, cases: 0, accSum: 0, discSum: 0 };
+        }
+        agentMap[key].cases++;
+        agentMap[key].accSum += Number(l.aiAccuracyPct || 0);
+        agentMap[key].discSum += Number(l.discrepancyCount || 0);
+      });
+
+      const summaryRows = Object.values(agentMap).map(a => ({
+        'Employee PID': a.pid,
+        'Employee Name': a.name,
+        'Total Cases Audited': a.cases,
+        'Average AI Accuracy %': Math.round(a.accSum / a.cases),
+        'Total Discrepancies Flagged': a.discSum
+      }));
+
+      if (window.XLSX) {
+        try {
+          const wb = window.XLSX.utils.book_new();
+          const ws1 = window.XLSX.utils.json_to_sheet(rows);
+          const ws2 = window.XLSX.utils.json_to_sheet(summaryRows);
+          window.XLSX.utils.book_append_sheet(wb, ws1, 'All Investigation Reports');
+          window.XLSX.utils.book_append_sheet(wb, ws2, 'Agent & AI Summary');
+          window.XLSX.writeFile(wb, `${baseFilename}.xlsx`);
+          showToast('Excel workbook (.xlsx) downloaded!', 'success');
+          return;
+        } catch (err) {
+          console.error('SheetJS export error, falling back to CSV:', err);
+        }
+      }
+
+      // Graceful CSV Fallback
+      const headers = Object.keys(rows[0]);
+      const csvLines = [
+        headers.join(','),
+        ...rows.map(r => headers.map(h => `"${String(r[h] || '').replace(/"/g, '""')}"`).join(','))
+      ];
+      const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      triggerDownload(blob, `${baseFilename}.csv`);
+      showToast('SheetJS unavailable — exported as CSV fallback.', 'info');
+    }
+
+    // =========================================================================
+    // 8. MANAGER DASHBOARD LOGIC
+    // =========================================================================
+    function renderManagerDashboard() {
+      const logs = getStoredLogs();
+      const total = logs.length;
+      const avgAcc = total ? Math.round(logs.reduce((s, l) => s + Number(l.aiAccuracyPct || 0), 0) / total) : 0;
+      const totalDisc = logs.reduce((s, l) => s + Number(l.discrepancyCount || 0), 0);
+      const uniqueAgents = new Set(logs.map(l => l.employeePid)).size;
+
+      document.getElementById('kpiTotalCases').textContent = total;
+      document.getElementById('kpiAvgAccuracy').textContent = `${avgAcc}%`;
+      document.getElementById('kpiTotalDiscrepancies').textContent = totalDisc;
+      document.getElementById('kpiUniqueAgents').textContent = uniqueAgents;
+
+      renderManagerTable();
+    }
+
+    function renderManagerTable() {
+      const logs = getStoredLogs();
+      const q = (document.getElementById('mgrSearchInput').value || '').trim().toLowerCase();
+      const vf = document.getElementById('mgrVerdictFilter').value;
+
+      const filtered = logs.filter(l => {
+        const matchesSearch = !q ||
+          (l.employeePid || '').toLowerCase().includes(q) ||
+          (l.employeeName || '').toLowerCase().includes(q) ||
+          (l.orderNumber || '').toLowerCase().includes(q);
+
+        const matchesVerdict = vf === 'ALL' ||
+          (vf === 'NFS' ? (l.verdictCode || '').startsWith('NFS') : l.verdictCode === vf);
+
+        return matchesSearch && matchesVerdict;
+      });
+
+      const tbody = document.getElementById('mgrTableBody');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">No audit reports found. Import team .json logs or run an investigation as an employee.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(l => {
+        const accColor = l.aiAccuracyPct >= 80 ? 'text-emerald-700 bg-emerald-100' : (l.aiAccuracyPct >= 50 ? 'text-amber-800 bg-amber-100' : 'text-red-700 bg-red-100');
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 whitespace-nowrap text-slate-600">${escapeHtml(l.timestamp)}</td>
+            <td class="py-2.5 px-3">
+              <div class="font-semibold text-slate-800">${escapeHtml(l.employeeName)}</div>
+              <div class="text-[11px] font-mono text-slate-500">${escapeHtml(l.employeePid)}</div>
+            </td>
+            <td class="py-2.5 px-3 font-mono font-semibold text-navy">${escapeHtml(l.orderNumber)}</td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${accColor}">${l.aiAccuracyPct}%</span>
+            </td>
+            <td class="py-2.5 px-3 text-center font-bold ${l.discrepancyCount > 0 ? 'text-red-600' : 'text-emerald-600'}">${l.discrepancyCount}</td>
+            <td class="py-2.5 px-3 font-medium text-slate-800">${escapeHtml(l.verdictLabel)}</td>
+            <td class="py-2.5 px-3 max-w-[220px]">
+              <div class="text-[11px] text-slate-500 truncate"><strong>AI:</strong> ${escapeHtml(l.aiCodes || 'None')}</div>
+              <div class="text-[11px] text-navy truncate"><strong>Inv:</strong> ${escapeHtml(l.investigatorCodes || 'None')}</div>
+            </td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+              <button onclick="viewCaseDetail('${l.id}')" class="px-2.5 py-1 bg-spectrum hover-bg-spectrum text-white rounded text-[11px] font-semibold">View</button>
+              <button onclick="deleteCaseRow('${l.id}')" class="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded text-[11px] font-semibold">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function handleTeamJsonImport(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+
+      const existing = getStoredLogs();
+      const existingIds = new Set(existing.map(l => l.id));
+      let addedCount = 0;
+
+      for (const file of files) {
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          const arr = Array.isArray(parsed) ? parsed : [parsed];
+          arr.forEach(item => {
+            if (item && item.id && !existingIds.has(item.id)) {
+              existing.push(item);
+              existingIds.add(item.id);
+              addedCount++;
+            }
+          });
+        } catch (err) {
+          console.error('Failed to import file:', file.name, err);
+        }
+      }
+
+      existing.sort((a, b) => new Date(b.isoDate || 0) - new Date(a.isoDate || 0));
+      saveStoredLogs(existing);
+      renderManagerDashboard();
+      e.target.value = '';
+      showToast(`Imported & merged ${addedCount} new case(s) from ${files.length} file(s).`, 'success');
+    }
+
+    function viewCaseDetail(id) {
+      const log = getStoredLogs().find(l => l.id === id);
+      if (!log) return;
+      document.getElementById('detailModalTitle').textContent = `Order / Ticket #${log.orderNumber}`;
+      document.getElementById('detailModalSubtitle').textContent =
+        `Investigator: ${log.employeeName} (${log.employeePid}) • ${log.timestamp} • AI Accuracy: ${log.aiAccuracyPct}%`;
+
+      document.getElementById('detailModalBody').innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <div class="text-[11px] font-bold uppercase text-slate-500">AI Codes &amp; Warnings</div>
+            <div class="font-mono text-xs mt-1">${escapeHtml(log.aiCodes || 'None')}</div>
+            ${log.sopWarnings ? `<div class="text-xs text-amber-800 mt-1"><strong>Warnings:</strong> ${escapeHtml(log.sopWarnings)}</div>` : ''}
+          </div>
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <div class="text-[11px] font-bold uppercase text-slate-500">Investigator Verdict &amp; Codes</div>
+            <div class="font-semibold text-xs mt-1">${escapeHtml(log.verdictLabel)}</div>
+            <div class="font-mono text-xs text-spectrum mt-0.5">${escapeHtml(log.investigatorCodes || 'None')}</div>
+          </div>
+        </div>
+        <div>
+          <div class="text-xs font-bold uppercase text-navy mb-1">Full Comparison Summary</div>
+          <pre class="p-3 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono whitespace-pre-wrap overflow-x-auto">${escapeHtml(log.fullComparisonSummary)}</pre>
+        </div>
+        <div>
+          <div class="text-xs font-bold uppercase text-navy mb-1">TMS Standardized Memo</div>
+          <pre class="p-3 bg-emerald-50 text-emerald-950 border border-emerald-200 rounded-lg text-xs font-mono whitespace-pre-wrap">${escapeHtml(log.tmsMemo)}</pre>
+        </div>
+      `;
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+    }
+
+    function deleteCaseRow(id) {
+      openConfirmModal('Delete Report', 'Are you sure you want to delete this audit report from the master log?', () => {
+        const updated = getStoredLogs().filter(l => l.id !== id);
+        saveStoredLogs(updated);
+        renderManagerDashboard();
+        showToast('Report deleted.', 'info');
+      });
+    }
+
+    function confirmClearAllLogs() {
+      openConfirmModal('Clear All Audit Logs', 'This will permanently erase all saved audit reports in this browser. Make sure you have downloaded the Master Excel Report first.', () => {
+        saveStoredLogs([]);
+        renderManagerDashboard();
+        showToast('All audit logs cleared.', 'info');
+      });
+    }
+
+    // Manager Password Change
+    function openPasswordModal() {
+      document.getElementById('curPwdInput').value = '';
+      document.getElementById('newPwdInput').value = '';
+      document.getElementById('confirmPwdInput').value = '';
+      document.getElementById('pwdErrorMsg').classList.add('hidden');
+      document.getElementById('passwordModal').classList.remove('hidden');
+    }
+
+    function closePasswordModal() {
+      document.getElementById('passwordModal').classList.add('hidden');
+    }
+
+    function saveNewManagerPassword() {
+      const cur = document.getElementById('curPwdInput').value;
+      const nw = document.getElementById('newPwdInput').value;
+      const cf = document.getElementById('confirmPwdInput').value;
+      const stored = localStorage.getItem(STORAGE_KEYS.MGR_PWD) || 'Manager@123';
+      const err = document.getElementById('pwdErrorMsg');
+
+      if (cur !== stored) {
+        err.textContent = 'Current password is incorrect.';
+        err.classList.remove('hidden');
+        return;
+      }
+      if (nw.length < 6) {
+        err.textContent = 'New password must be at least 6 characters.';
+        err.classList.remove('hidden');
+        return;
+      }
+      if (nw !== cf) {
+        err.textContent = 'New password and confirmation do not match.';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEYS.MGR_PWD, nw);
+      closePasswordModal();
+      showToast('Manager password updated successfully!', 'success');
+    }
+
+    // =========================================================================
+    // 9. UTILITIES (CLIPBOARD, MODALS, TOASTS, DOWNLOAD)
+    // =========================================================================
+    function copyTextFromId(elementId, label) {
+      const el = document.getElementById(elementId);
+      if (!el || !el.value) return;
+      el.select();
+      el.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast(`${label} copied to clipboard!`, 'success');
+      } catch (e) {
+        showToast('Copy failed — please press Ctrl+C manually.', 'error');
+      }
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalMessage').textContent = message;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+
+      const okBtn = document.getElementById('confirmOkBtn');
+      const cancelBtn = document.getElementById('confirmCancelBtn');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+      };
+
+      okBtn.onclick = () => { cleanup(); onConfirm(); };
+      cancelBtn.onclick = cleanup;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        info: 'bg-navy text-white'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-lg shadow-lg text-xs font-semibold transition-opacity duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
